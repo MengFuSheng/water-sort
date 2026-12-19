@@ -130,6 +130,17 @@ class HiveService {
     await _settingsBox.put('${profileId}_blur_solved_tubes', enabled);
   }
 
+  bool isColorblindModeEnabled() {
+    final profileId = _getActiveProfileIdSync();
+    final val = _settingsBox.get('${profileId}_colorblind_mode');
+    return val == null ? true : val == true;
+  }
+
+  Future<void> setColorblindModeEnabled(bool enabled) async {
+    final profileId = _getActiveProfileIdSync();
+    await _settingsBox.put('${profileId}_colorblind_mode', enabled);
+  }
+
   bool isInstantPouringEnabled() {
     final profileId = _getActiveProfileIdSync();
     final val = _settingsBox.get('${profileId}_instant_pouring');
@@ -246,7 +257,7 @@ class HiveService {
 
   String getThemePack() {
     final profileId = _getActiveProfileIdSync();
-    return _settingsBox.get('${profileId}_theme_pack')?.toString() ?? 'midnight';
+    return _settingsBox.get('${profileId}_theme_pack')?.toString() ?? 'neon';
   }
 
   Future<void> setThemePack(String themeName) async {
@@ -278,6 +289,24 @@ class HiveService {
     } else {
       await _settingsBox.put('${profileId}_custom_bg_path', path);
     }
+  }
+
+  bool isHolidayModeEnabled() {
+    final profileId = _getActiveProfileIdSync();
+    return _settingsBox.get('${profileId}_holiday_mode') == true;
+  }
+
+  Future<void> setHolidayModeEnabled(bool enabled) async {
+    final profileId = _getActiveProfileIdSync();
+    await _settingsBox.put('${profileId}_holiday_mode', enabled);
+  }
+
+  bool hasShownHolidayGreeting() {
+    return _settingsBox.get('holiday_greeting_shown_2026') == true;
+  }
+
+  Future<void> setHolidayGreetingShown() async {
+    await _settingsBox.put('holiday_greeting_shown_2026', true);
   }
 
   List<int>? getCustomWaterColors() {

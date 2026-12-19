@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:watersort/domain/models/user_progress.dart';
 import 'package:watersort/domain/models/user_profile.dart';
 import 'package:watersort/ui/core/theme/app_colors.dart';
@@ -89,6 +89,14 @@ class ProgressRepository {
 
   Future<void> setBlurSolvedTubesEnabled(bool enabled) async {
     await _hiveService.setBlurSolvedTubesEnabled(enabled);
+  }
+
+  bool isColorblindModeEnabled() {
+    return _hiveService.isColorblindModeEnabled();
+  }
+
+  Future<void> setColorblindModeEnabled(bool enabled) async {
+    await _hiveService.setColorblindModeEnabled(enabled);
   }
 
   bool isInstantPouringEnabled() {
@@ -236,6 +244,22 @@ class ProgressRepository {
     await _hiveService.setCustomBackgroundImagePath(path);
   }
 
+  bool isHolidayModeEnabled() {
+    return _hiveService.isHolidayModeEnabled();
+  }
+
+  Future<void> setHolidayModeEnabled(bool enabled) async {
+    await _hiveService.setHolidayModeEnabled(enabled);
+  }
+
+  bool hasShownHolidayGreeting() {
+    return _hiveService.hasShownHolidayGreeting();
+  }
+
+  Future<void> setHolidayGreetingShown() async {
+    await _hiveService.setHolidayGreetingShown();
+  }
+
   List<Color> getWaterColors() {
     final customInts = _hiveService.getCustomWaterColors();
     if (customInts != null && customInts.length == AppColors.defaultWaterColors.length) {
@@ -254,10 +278,7 @@ class ProgressRepository {
     if (customInts != null && customInts.length == AppColors.defaultWaterColors.length) {
       return customInts.map((i) => Color(i)).toList();
     }
-    return List.generate(
-      AppColors.defaultWaterColors.length,
-      (i) => AppColors.defaultWaterColors[i].computeLuminance() > 0.5 ? Colors.black : Colors.white,
-    );
+    return List.of(AppColors.defaultWaterIconColors);
   }
 
   Future<void> saveWaterIconColors(List<Color> colors) async {

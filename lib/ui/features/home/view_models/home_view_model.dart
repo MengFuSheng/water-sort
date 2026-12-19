@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -19,6 +19,7 @@ class HomeViewModelState {
     this.isTimerEnabled = true,
     this.isSuperHardModeEnabled = false,
     this.isBlurSolvedTubesEnabled = false,
+    this.isColorblindModeEnabled = true,
     this.isInstantPouringEnabled = false,
     this.isHintHelperEnabled = false,
     this.isCheckButtonEnabled = false,
@@ -26,9 +27,11 @@ class HomeViewModelState {
     this.isSoundEffectsEnabled = true,
     this.tubeSize = 'medium',
     this.levelStars = const {},
-    this.activeTheme = ThemePack.midnight,
+    this.activeTheme = ThemePack.neon,
     this.areThemesUnlocked = false,
     this.customBackgroundImagePath,
+    this.isHolidayModeEnabled = false,
+    this.shouldShowHolidayGreeting = false,
     this.customWaterColors = AppColors.defaultWaterColors,
     this.customWaterIconColors = const [],
     this.localeCode,
@@ -41,6 +44,7 @@ class HomeViewModelState {
   final bool isTimerEnabled;
   final bool isSuperHardModeEnabled;
   final bool isBlurSolvedTubesEnabled;
+  final bool isColorblindModeEnabled;
   final bool isInstantPouringEnabled;
   final bool isHintHelperEnabled;
   final bool isCheckButtonEnabled;
@@ -51,6 +55,8 @@ class HomeViewModelState {
   final ThemePack activeTheme;
   final bool areThemesUnlocked;
   final String? customBackgroundImagePath;
+  final bool isHolidayModeEnabled;
+  final bool shouldShowHolidayGreeting;
   final List<Color> customWaterColors;
   final List<Color> customWaterIconColors;
   final String? localeCode;
@@ -63,6 +69,7 @@ class HomeViewModelState {
     bool? isTimerEnabled,
     bool? isSuperHardModeEnabled,
     bool? isBlurSolvedTubesEnabled,
+    bool? isColorblindModeEnabled,
     bool? isInstantPouringEnabled,
     bool? isHintHelperEnabled,
     bool? isCheckButtonEnabled,
@@ -73,6 +80,8 @@ class HomeViewModelState {
     ThemePack? activeTheme,
     bool? areThemesUnlocked,
     String? Function()? customBackgroundImagePath,
+    bool? isHolidayModeEnabled,
+    bool? shouldShowHolidayGreeting,
     List<Color>? customWaterColors,
     List<Color>? customWaterIconColors,
     String? Function()? localeCode,
@@ -87,6 +96,8 @@ class HomeViewModelState {
           isSuperHardModeEnabled ?? this.isSuperHardModeEnabled,
       isBlurSolvedTubesEnabled:
           isBlurSolvedTubesEnabled ?? this.isBlurSolvedTubesEnabled,
+      isColorblindModeEnabled:
+          isColorblindModeEnabled ?? this.isColorblindModeEnabled,
       isInstantPouringEnabled:
           isInstantPouringEnabled ?? this.isInstantPouringEnabled,
       isHintHelperEnabled: isHintHelperEnabled ?? this.isHintHelperEnabled,
@@ -102,6 +113,9 @@ class HomeViewModelState {
       customBackgroundImagePath: customBackgroundImagePath != null
           ? customBackgroundImagePath()
           : this.customBackgroundImagePath,
+      isHolidayModeEnabled: isHolidayModeEnabled ?? this.isHolidayModeEnabled,
+      shouldShowHolidayGreeting:
+          shouldShowHolidayGreeting ?? this.shouldShowHolidayGreeting,
       customWaterColors: customWaterColors ?? this.customWaterColors,
       customWaterIconColors:
           customWaterIconColors ?? this.customWaterIconColors,
@@ -142,6 +156,7 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
       final isTimerEnabled = _progressRepository.isTimerEnabled();
       final isSuperHardModeEnabled = _progressRepository.isSuperHardModeEnabled();
       final isBlurSolvedTubesEnabled = _progressRepository.isBlurSolvedTubesEnabled();
+      final isColorblindModeEnabled = _progressRepository.isColorblindModeEnabled();
       final isInstantPouringEnabled = _progressRepository.isInstantPouringEnabled();
       final isHintHelperEnabled = _progressRepository.isHintHelperEnabled();
       final isCheckButtonEnabled = isHintHelperEnabled && _progressRepository.isCheckButtonEnabled();
@@ -152,10 +167,15 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
       final themeName = _progressRepository.getThemePack();
       final areThemesUnlocked = _progressRepository.areThemesUnlocked();
       final customBgPath = _progressRepository.getCustomBackgroundImagePath();
+      final isHolidayMode = _progressRepository.isHolidayModeEnabled();
+      final shouldShowGreeting =
+          isHolidaySeason() &&
+          !isHolidayMode &&
+          !_progressRepository.hasShownHolidayGreeting();
       final localeCode = _progressRepository.getLocale();
       final theme = ThemePack.values.firstWhere(
         (t) => t.name == themeName,
-        orElse: () => ThemePack.midnight,
+        orElse: () => ThemePack.neon,
       );
       AppColors.setTheme(theme);
       final waterColors = _progressRepository.getWaterColors();
@@ -169,6 +189,7 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
         isTimerEnabled: isTimerEnabled,
         isSuperHardModeEnabled: isSuperHardModeEnabled,
         isBlurSolvedTubesEnabled: isBlurSolvedTubesEnabled,
+        isColorblindModeEnabled: isColorblindModeEnabled,
         isInstantPouringEnabled: isInstantPouringEnabled,
         isHintHelperEnabled: isHintHelperEnabled,
         isCheckButtonEnabled: isCheckButtonEnabled,
@@ -179,6 +200,8 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
         activeTheme: theme,
         areThemesUnlocked: areThemesUnlocked,
         customBackgroundImagePath: () => customBgPath,
+        isHolidayModeEnabled: isHolidayMode,
+        shouldShowHolidayGreeting: shouldShowGreeting,
         customWaterColors: waterColors,
         customWaterIconColors: waterIconColors,
         localeCode: () => localeCode,
@@ -189,33 +212,47 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
     }
   }
 
+  Future<void> _deleteOldCustomBgIfLocal(String? path) async {
+    if (path != null && !path.startsWith('asset:')) {
+      try {
+        final oldFile = File(path);
+        if (await oldFile.exists()) {
+          await oldFile.delete();
+        }
+      } catch (_) {}
+    }
+  }
+
   Future<void> setCustomBackgroundImage(String sourcePath) async {
     final appDir = await getApplicationDocumentsDirectory();
     final fileName = 'custom_bg_${DateTime.now().millisecondsSinceEpoch}.png';
     final savedFile = await File(sourcePath).copy('${appDir.path}/$fileName');
-    if (state.customBackgroundImagePath != null) {
-      try {
-        final oldFile = File(state.customBackgroundImagePath!);
-        if (await oldFile.exists()) {
-          await oldFile.delete();
-        }
-      } catch (_) {}
-    }
+    await _deleteOldCustomBgIfLocal(state.customBackgroundImagePath);
     await _progressRepository.setCustomBackgroundImagePath(savedFile.path);
     state = state.copyWith(customBackgroundImagePath: () => savedFile.path);
   }
 
+  Future<void> setPresetBackgroundImage(String assetPath) async {
+    await _deleteOldCustomBgIfLocal(state.customBackgroundImagePath);
+    await _progressRepository.setCustomBackgroundImagePath(assetPath);
+    state = state.copyWith(customBackgroundImagePath: () => assetPath);
+  }
+
   Future<void> removeCustomBackgroundImage() async {
-    if (state.customBackgroundImagePath != null) {
-      try {
-        final oldFile = File(state.customBackgroundImagePath!);
-        if (await oldFile.exists()) {
-          await oldFile.delete();
-        }
-      } catch (_) {}
-    }
+    await _deleteOldCustomBgIfLocal(state.customBackgroundImagePath);
     await _progressRepository.setCustomBackgroundImagePath(null);
     state = state.copyWith(customBackgroundImagePath: () => null);
+  }
+
+  Future<void> toggleHolidayMode() async {
+    final newValue = !state.isHolidayModeEnabled;
+    await _progressRepository.setHolidayModeEnabled(newValue);
+    state = state.copyWith(isHolidayModeEnabled: newValue);
+  }
+
+  Future<void> markHolidayGreetingShown() async {
+    await _progressRepository.setHolidayGreetingShown();
+    state = state.copyWith(shouldShowHolidayGreeting: false);
   }
 
   Future<void> toggleTimer() async {
@@ -234,6 +271,12 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
     final newValue = !state.isBlurSolvedTubesEnabled;
     await _progressRepository.setBlurSolvedTubesEnabled(newValue);
     state = state.copyWith(isBlurSolvedTubesEnabled: newValue);
+  }
+
+  Future<void> toggleColorblindMode() async {
+    final newValue = !state.isColorblindModeEnabled;
+    await _progressRepository.setColorblindModeEnabled(newValue);
+    state = state.copyWith(isColorblindModeEnabled: newValue);
   }
 
   Future<void> toggleInstantPouring() async {
@@ -359,10 +402,7 @@ class HomeViewModel extends StateNotifier<HomeViewModelState> {
   Future<void> resetWaterColors() async {
     await _progressRepository.resetWaterColors();
     final defaults = List<Color>.of(AppColors.defaultWaterColors);
-    final defaultIcons = List.generate(
-      defaults.length,
-      (i) => defaults[i].computeLuminance() > 0.5 ? Colors.black : Colors.white,
-    );
+    final defaultIcons = List<Color>.of(AppColors.defaultWaterIconColors);
     AppColors.setWaterColors(defaults);
     AppColors.setWaterIconColors(defaultIcons);
     state = state.copyWith(
